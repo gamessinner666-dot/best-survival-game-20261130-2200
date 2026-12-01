@@ -111,6 +111,15 @@ export function generateSaltFlatWorld(seed) {
     });
   }
 
+  // Storytelling ground props: sun-bleached leviathan rib-bones & layered basalt ledges
+  const landmarks = [
+    { kind: 'ribs', x: 242, y: -158, rot: -0.35, scale: 1.05 },
+    { kind: 'ribs', x: -285, y: 175, rot: 0.42, scale: 0.92 },
+    { kind: 'ledge', x: 186, y: 178, rot: -0.18, scale: 1.1 },
+    { kind: 'ledge', x: -248, y: -186, rot: 0.24, scale: 1.0 },
+    { kind: 'cairn', x: -32, y: -232, rot: 0, scale: 1.0 },
+  ];
+
   return {
     seed,
     radius,
@@ -118,6 +127,7 @@ export function generateSaltFlatWorld(seed) {
     ironstoneSpires,
     nodes,
     saltPatches,
+    landmarks,
   };
 }
 

@@ -3,27 +3,8 @@ import { isInsideBrinePool } from './world.js';
 
 export function updateCreaturesAndCombat(state, dt, audio) {
   const phase = getDayPhase(state.timeOfDay);
-
-  // Dynamic spawning based on day/night rhythm
-  state.spawnTimer -= dt;
-  if (state.spawnTimer <= 0) {
-    state.spawnTimer = phase === 'night' ? 4.8 : 7.5;
-    const maxHostiles = phase === 'night' ? 6 + state.day : 3;
-    const hostiles = state.creatures.filter((c) => c.kind !== 'moth').length;
-    if (hostiles < maxHostiles) {
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 420 + Math.random() * 210;
-      const sx = state.player.x + Math.cos(angle) * dist;
-      const sy = state.player.y + Math.sin(angle) * dist;
-      if (Math.hypot(sx, sy) < state.world.radius - 120 && !isInsideBrinePool(sx, sy, state.world.brinePools, 10)) {
-        const kind =
-          phase === 'night'
-            ? Math.random() < 0.65 ? 'stalker' : 'spitter'
-            : Math.random() < 0.55 ? 'scarab' : 'moth';
-        spawnBiomeThreat(state, kind, sx, sy);
-      }
-    }
-  }
+  updateNightRaidWave(state, phase, dt);
+  applyMirrorLanternScorch(state, dt);
 
   // Update each creature
   for (let i = state.creatures.length - 1; i >= 0; i--) {
@@ -37,6 +18,7 @@ export function updateCreaturesAndCombat(state, dt, audio) {
     if (c.hitFlash > 0) c.hitFlash = Math.max(0, c.hitFlash - dt);
     if (c.trapCooldown > 0) c.trapCooldown = Math.max(0, c.trapCooldown - dt);
     if (c.attackCooldown > 0) c.attackCooldown = Math.max(0, c.attackCooldown - dt);
+    if (c.scorchedTimer > 0) c.scorchedTimer = Math.max(0, c.scorchedTimer - dt);
     c.animPhase += dt * 7;
 
     // Knockback damping
@@ -53,6 +35,8 @@ export function updateCreaturesAndCombat(state, dt, audio) {
       updatePrismStalker(state, c, dt, audio);
     } else if (c.kind === 'spitter') {
       updateBrineSpitter(state, c, dt, audio);
+    } else if (c.kind === 'colossus') {
+      updateAlkaliColossus(state, c, dt, audio);
     }
 
     resolveCaltropsTrapHits(state, c, audio);
@@ -61,11 +45,53 @@ export function updateCreaturesAndCombat(state, dt, audio) {
   updateAcidProjectiles(state, dt, audio);
 }
 
+export function updateAlkaliColossus(state, c, dt, audio) {
+  const p = state.player;
+  const dx = p.x - c.x;
+  const dy = p.y - c.y;
+  const dist = Math.hypot(dx, dy);
+  c.facing = Math.atan2(dy, dx);
+
+  if (c.telegraphTimer > 0) {
+    c.telegraphTimer -= dt;
+    if (c.telegraphTimer <= 0) {
+      // Heavy radial ground slam
+      state.camera.shake = Math.max(state.camera.shake, 11);
+      if (p.invuln <= 0 && dist < 110) {
+        p.hp = Math.max(0, p.hp - c.dmg);
+        p.invuln = 0.75;
+        state.popups.push({ x: p.x, y: p.y - 42, text: `-${c.dmg} SLAM`, color: '#ff5d73', life: 1.0, maxLife: 1.0, scale: 1.25 });
+        if (audio) audio.playHurt();
+      }
+      for (const s of state.structures) {
+        if (Math.hypot(s.x - c.x, s.y - c.y) < 115) {
+          s.hp -= c.dmg;
+          s.flash = 0.25;
+        }
+      }
+      c.attackCooldown = 2.6;
+    }
+    return;
+  }
+
+  if (dist < 115 && c.attackCooldown <= 0) {
+    c.telegraphTimer = 0.78;
+    c.telegraphMax = 0.78;
+    c.telegraphAngle = c.facing;
+    if (audio) audio.playTelegraph();
+  } else {
+    c.x += Math.cos(c.facing) * c.speed * dt;
+    c.y += Math.sin(c.facing) * c.speed * dt;
+    checkStructureImpact(state, c);
+  }
+}
+
 export function spawnBiomeThreat(state, kind, x, y) {
   const specs = {
     scarab: { hp: 72, radius: 22, speed: 95, dmg: 16 },
     stalker: { hp: 56, radius: 19, speed: 138, dmg: 14 },
     spitter: { hp: 48, radius: 20, speed: 84, dmg: 13 },
+    colossus: { hp: 165, radius: 32, speed: 62, dmg: 26 },
     moth: { hp: 18, radius: 13, speed: 112, dmg: 0 },
   };
   const sp = specs[kind] || specs.stalker;
@@ -91,9 +117,53 @@ export function spawnBiomeThreat(state, kind, x, y) {
     telegraphAngle: 0,
     lungeTimer: 0,
     recoiling: false,
+    scorchedTimer: 0,
   };
   state.creatures.push(entity);
   return entity;
+}
+
+function updateNightRaidWave(state, phase, dt) {
+  state.spawnTimer -= dt;
+  if (state.spawnTimer <= 0) {
+    state.spawnTimer = phase === 'night' ? 4.6 : 7.5;
+    const maxHostiles = phase === 'night' ? 6 + state.day : 3;
+    const hostiles = state.creatures.filter((c) => c.kind !== 'moth').length;
+    if (hostiles < maxHostiles) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 420 + Math.random() * 210;
+      const sx = state.player.x + Math.cos(angle) * dist;
+      const sy = state.player.y + Math.sin(angle) * dist;
+      if (Math.hypot(sx, sy) < state.world.radius - 120 && !isInsideBrinePool(sx, sy, state.world.brinePools, 10)) {
+        const hasBoss = state.creatures.some((c) => c.kind === 'colossus');
+        const kind =
+          phase === 'night'
+            ? !hasBoss && state.day >= 2 ? 'colossus' : Math.random() < 0.62 ? 'stalker' : 'spitter'
+            : Math.random() < 0.55 ? 'scarab' : 'moth';
+        spawnBiomeThreat(state, kind, sx, sy);
+      }
+    }
+  }
+}
+
+function applyMirrorLanternScorch(state, dt) {
+  const p = state.player;
+  if (!p.hasLantern || p.lanternFuel <= 0) return;
+  for (const c of state.creatures) {
+    if (c.kind !== 'stalker' && c.kind !== 'colossus') continue;
+    const dx = c.x - p.x;
+    const dy = c.y - p.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 310) continue;
+    let diff = Math.atan2(dy, dx) - p.aimAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) < 0.42) {
+      if (c.scorchedTimer <= 0) state.stats.scorched = (state.stats.scorched || 0) + 1;
+      c.scorchedTimer = 1.6;
+      c.hp = Math.max(1, c.hp - 4.5 * dt);
+    }
+  }
 }
 
 function updateSunScarab(state, c, dt, audio) {

@@ -1,3 +1,19 @@
+export function computeLinkedPalisadeSegments(structures) {
+  const segments = [];
+  const wallLike = structures.filter((s) => s.kind === 'wall' || s.kind === 'gate');
+  for (let i = 0; i < wallLike.length; i++) {
+    for (let j = i + 1; j < wallLike.length; j++) {
+      const a = wallLike[i];
+      const b = wallLike[j];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d <= 118) {
+        segments.push({ a, b, isGate: a.kind === 'gate' || b.kind === 'gate' });
+      }
+    }
+  }
+  return segments;
+}
+
 export function craftOrPlaceRecipe(state, recipeIndex, worldX, worldY, audio) {
   const recipe = RECIPES[recipeIndex];
   if (!recipe) return false;
@@ -240,13 +256,18 @@ function formatRecipeCost(recipe) {
 }
 
 const RECIPES = [
-  { id: 'kiln', key: '1', name: 'Solar Kiln', type: 'structure', radius: 26, maxHp: 140, cost: { timber: 3, saltglass: 2 }, note: 'Warmth + repels night' },
-  { id: 'wall', key: '2', name: 'Prism Wall', type: 'structure', radius: 24, maxHp: 160, cost: { timber: 2, saltglass: 2 }, note: 'Blocks stalkers & acid' },
-  { id: 'caltrops', key: '3', name: 'Glass Caltrops', type: 'structure', radius: 22, maxHp: 85, cost: { saltglass: 2, sulfur: 1 }, note: 'Shreds chargers (-22)' },
-  { id: 'condenser', key: '4', name: 'Brine Condenser', type: 'structure', radius: 25, maxHp: 110, cost: { timber: 2, saltglass: 3 }, note: 'Distills clean water' },
-  { id: 'canopy', key: '5', name: 'Shade Canopy', type: 'structure', radius: 32, maxHp: 120, cost: { timber: 4, saltglass: 2 }, note: 'Blocks squall + heals' },
-  { id: 'brazier', key: '6', name: 'Sulfur Brazier', type: 'structure', radius: 18, maxHp: 100, cost: { sulfur: 2, saltglass: 2 }, note: 'Perimeter night ward' },
-  { id: 'spear', key: '7', name: 'Glass Spear', type: 'gear', radius: 0, maxHp: 0, cost: { timber: 2, saltglass: 3 }, note: '28 DMG + crystal cleave' },
-  { id: 'lantern', key: '8', name: 'Mirror Lantern', type: 'gear', radius: 0, maxHp: 0, cost: { saltglass: 2, sulfur: 2 }, note: 'Beam reveals fog threats' },
-  { id: 'beacon', key: '9', name: 'Solar Beacon', type: 'structure', radius: 30, maxHp: 220, cost: { saltglass: 6, sulfur: 4, timber: 4 }, note: 'Signal spire for rescue' },
+  { id: 'kiln', key: '1', name: 'Solar Kiln', type: 'structure', radius: 26, maxHp: 140, cost: { timber: 3, saltglass: 2 }, note: 'Warmth, cooking & night ward' },
+  { id: 'wall', key: '2', name: 'Prism Wall', type: 'structure', radius: 24, maxHp: 160, cost: { timber: 2, saltglass: 2 }, note: 'Auto-links into fortified fence' },
+  { id: 'gate', key: '3', name: 'Brass Gate', type: 'structure', radius: 24, maxHp: 150, cost: { timber: 3, saltglass: 2 }, note: 'Passable ally sluice gate' },
+  { id: 'caltrops', key: '4', name: 'Glass Caltrops', type: 'structure', radius: 22, maxHp: 85, cost: { saltglass: 2, sulfur: 1 }, note: 'Shreds chargers (-22 DMG)' },
+  { id: 'condenser', key: '5', name: 'Brine Condenser', type: 'structure', radius: 25, maxHp: 110, cost: { timber: 2, saltglass: 3 }, note: 'Distills clean drinking water' },
+  { id: 'canopy', key: '6', name: 'Shade Canopy', type: 'structure', radius: 32, maxHp: 120, cost: { timber: 4, saltglass: 2 }, note: 'Blocks dust squall + heals' },
+  { id: 'brazier', key: '7', name: 'Sulfur Brazier', type: 'structure', radius: 18, maxHp: 100, cost: { sulfur: 2, saltglass: 2 }, note: 'Perimeter night ward light' },
+  { id: 'turret', key: '8', name: 'Refraction Lens', type: 'structure', radius: 22, maxHp: 120, cost: { saltglass: 4, sulfur: 2 }, note: 'Auto-scorches night stalkers' },
+  { id: 'beacon', key: '9', name: 'Solar Beacon', type: 'structure', radius: 30, maxHp: 220, cost: { saltglass: 6, sulfur: 4, timber: 4 }, note: 'Endgame rescue sky-spire' },
+  { id: 'spear', key: '0', name: 'Glass Spear', type: 'gear', radius: 0, maxHp: 0, cost: { timber: 2, saltglass: 3 }, note: '28 DMG + crystal cleave' },
+  { id: 'lantern', key: '-', name: 'Mirror Lantern', type: 'gear', radius: 0, maxHp: 0, cost: { saltglass: 2, sulfur: 2 }, note: 'Scorches Stalkers (1.5x DMG)' },
+  { id: 'salve', key: '=', name: 'Alkali Salve', type: 'gear', radius: 0, maxHp: 0, cost: { figs: 2, saltglass: 1 }, note: 'Instant +45 HP poultice' },
+  { id: 'flare', key: 'F1', name: 'Sulfur Flare', type: 'structure', radius: 18, maxHp: 60, cost: { sulfur: 2, timber: 1 }, note: 'Blinds raid pack in salt fog' },
+  { id: 'shield', key: 'F2', name: 'Sun-Glass Buckler', type: 'gear', radius: 0, maxHp: 0, cost: { saltglass: 4, timber: 2 }, note: 'Halves Colossus slam impact' },
 ];

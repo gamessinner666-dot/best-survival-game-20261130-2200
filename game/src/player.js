@@ -115,7 +115,8 @@ export function triggerSpearOrGather(state, audio) {
     const angleDiff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - p.aimAngle));
     if (angleDiff > 1.05 && dist > 38) continue;
 
-    c.hp -= dmg;
+    const finalDmg = c.scorchedTimer > 0 ? Math.round(dmg * 1.5) : dmg;
+    c.hp -= finalDmg;
     c.hitFlash = 0.18;
     const kb = 190;
     const dir = Math.atan2(dy, dx);
@@ -136,19 +137,19 @@ export function triggerSpearOrGather(state, audio) {
         life: 0.38,
         maxLife: 0.38,
         size: 3.5 + Math.random() * 3,
-        color: c.kind === 'stalker' ? '#63f6ff' : '#ff9f5a',
+        color: c.scorchedTimer > 0 ? '#ffd166' : c.kind === 'stalker' ? '#63f6ff' : '#ff9f5a',
         gravity: 90,
       });
     }
 
     state.popups.push({
       x: c.x,
-      y: c.y - 28,
-      text: `-${dmg}`,
+      y: c.y - 44,
+      text: c.scorchedTimer > 0 ? `-${finalDmg} CRIT!` : `-${finalDmg}`,
       color: '#ffdf6b',
       life: 0.95,
       maxLife: 0.95,
-      scale: 1.32,
+      scale: c.scorchedTimer > 0 ? 1.42 : 1.32,
     });
     if (audio) audio.playHit();
   }
@@ -241,7 +242,7 @@ function moveWithCollisions(state, p, dx, dy) {
     if (Math.hypot(nx - s.x, ny - s.y) < s.r + 14) return;
   }
   for (const st of state.structures) {
-    if (st.kind === 'caltrops' || st.kind === 'canopy') continue;
+    if (st.kind === 'caltrops' || st.kind === 'canopy' || st.kind === 'gate') continue;
     if (Math.hypot(nx - st.x, ny - st.y) < st.radius + 10) return;
   }
   p.x = nx;

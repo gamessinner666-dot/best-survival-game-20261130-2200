@@ -71,6 +71,14 @@ export function getAmbientLightProfile(state) {
   return { darkness, warmWash, sunAngle, phase, skyTint };
 }
 
+export function getBrineSurgeFactor(state) {
+  const phase = getDayPhase(state.timeOfDay);
+  if (state.weather === 'brine_storm') return { scale: 1.14, label: 'STORM SURGE' };
+  if (phase === 'night') return { scale: 1.09, label: 'HIGH SURGE' };
+  if (phase === 'dusk') return { scale: 1.04, label: 'RISING TIDE' };
+  return { scale: 1.0, label: 'LOW TIDE' };
+}
+
 export function getDayPhase(timeOfDay) {
   if (timeOfDay < 0.46) return 'day';
   if (timeOfDay < 0.62) return 'dusk';

@@ -3,6 +3,7 @@ import { updateDayNightAndWeather } from './weather.js';
 import { updatePlayerAndVitals, triggerSpearOrGather, triggerDodgeRoll, consumeProvision, findNearestHarvestNode } from './player.js';
 import { updateCreaturesAndCombat, spawnBiomeThreat } from './creatures.js';
 import { craftOrPlaceRecipe, stokeKilnOrCookBroth, updateStructures, getRecipeList } from './crafting.js';
+import { createExpeditionJournal, updateJournalMilestones } from './journal.js';
 import { renderSaltglassWorld } from './render.js';
 import { renderDiegeticBrassHud } from './hud.js';
 import { createSaltglassAudio } from './audio.js';
@@ -138,9 +139,12 @@ export function createInitialState() {
     camera: { x: 0, y: 12, shake: 0 },
     hitstop: 0,
     spawnTimer: 5.5,
-    showCraftStrip: true,
+    showCraftStrip: false,
+    showCodexModal: false,
     buildGhostIndex: -1,
-    stats: { gathered: 0, built: 1, crafted: 0, slain: 0 },
+    raidBanner: '',
+    journal: createExpeditionJournal(),
+    stats: { gathered: 0, built: 1, crafted: 0, slain: 0, cooked: 0, scorched: 0, colossusSlain: 0 },
     gameOver: false,
     frozen: false,
     clock: 0,
@@ -157,6 +161,7 @@ function stepSimulation(state, input, dt, audio, w, h) {
   updateWorldNodes(state, dt);
   updateStructures(state, dt);
   updateCreaturesAndCombat(state, dt, audio);
+  updateJournalMilestones(state);
 
   // Aim-lead camera follow
   const leadX = Math.cos(state.player.aimAngle) * 44;
@@ -208,10 +213,11 @@ function bindInputHandlers(canvas, state, input, audio) {
       stokeKilnOrCookBroth(state, 'stoke', audio);
     } else if (e.code === 'KeyR') {
       stokeKilnOrCookBroth(state, 'cook', audio);
-    } else if (e.code === 'KeyC') {
-      state.showCraftStrip = !state.showCraftStrip;
+    } else if (e.code === 'KeyC' || e.code === 'KeyB') {
+      state.showCodexModal = !state.showCodexModal;
     } else if (e.code === 'Escape') {
       state.buildGhostIndex = -1;
+      state.showCodexModal = false;
     } else if (e.code >= 'Digit1' && e.code <= 'Digit9') {
       const idx = Number(e.code.slice(5)) - 1;
       const recipe = getRecipeList()[idx];
@@ -254,79 +260,94 @@ function bindInputHandlers(canvas, state, input, audio) {
 
 function configurePlaytestScene(state, input, sceneId) {
   state.clock = 18.4;
+  state.showCraftStrip = false;
+  state.showCodexModal = false;
+  state.raidBanner = '';
+
   if (sceneId === 1) {
-    // COVER: DAY 2 · NIGHT · SALT FOG — peak combat + camp + lantern + telegraphs
+    // COVER: DAY 2 · NIGHT · SALT FOG — Fortified Linked Palisade Compound + Raid Boss + Lantern Scorch!
     state.day = 2;
     state.timeOfDay = 0.76;
     state.weather = 'salt_fog';
     state.weatherIntensity = 0.8;
+    state.raidBanner = 'NIGHT 2 RAID · 4 STALKERS + ALKALI COLOSSUS';
     state.player.x = 18;
-    state.player.y = 14;
+    state.player.y = 18;
     state.player.hp = 78;
     state.player.hunger = 64;
     state.player.thirst = 71;
-    state.player.warmth = 72;
-    state.player.stamina = 74;
+    state.player.warmth = 74;
+    state.player.stamina = 76;
     state.player.hasSpear = true;
     state.player.hasLantern = true;
     state.player.lanternFuel = 78;
-    state.player.aimAngle = -0.18;
+    state.player.aimAngle = -0.14;
     state.player.attackSwing = 0.16;
-    state.player.swingAngle = -0.18;
+    state.player.swingAngle = -0.14;
     state.inventory = { saltglass: 8, sulfur: 5, timber: 7, figs: 4, broth: 2 };
     state.structures = [
-      { id: 1, kind: 'kiln', x: -92, y: -22, radius: 26, hp: 140, maxHp: 140, fuel: 86, flash: 0, buildPop: 0 },
-      { id: 2, kind: 'canopy', x: -178, y: -92, radius: 32, hp: 120, maxHp: 120, fuel: 0, flash: 0, buildPop: 0 },
-      { id: 3, kind: 'condenser', x: -176, y: 58, radius: 25, hp: 110, maxHp: 110, fuel: 0, waterStored: 3, flash: 0, buildPop: 0 },
-      { id: 4, kind: 'wall', x: -24, y: -116, radius: 24, hp: 145, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
-      { id: 5, kind: 'wall', x: 34, y: -112, radius: 24, hp: 160, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
-      { id: 6, kind: 'brazier', x: 112, y: -124, radius: 18, hp: 100, maxHp: 100, fuel: 74, flash: 0, buildPop: 0 },
-      { id: 7, kind: 'caltrops', x: 84, y: 112, radius: 22, hp: 68, maxHp: 85, fuel: 0, flash: 0.15, buildPop: 0 },
-      { id: 8, kind: 'wall', x: -118, y: 118, radius: 24, hp: 160, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 1, kind: 'kiln', x: -102, y: -14, radius: 26, hp: 140, maxHp: 140, fuel: 86, flash: 0, buildPop: 0 },
+      { id: 2, kind: 'beacon', x: -168, y: -106, radius: 30, hp: 220, maxHp: 220, fuel: 92, flash: 0, buildPop: 0 },
+      { id: 3, kind: 'canopy', x: -242, y: -18, radius: 32, hp: 120, maxHp: 120, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 4, kind: 'condenser', x: -192, y: 74, radius: 25, hp: 110, maxHp: 110, fuel: 0, waterStored: 3, flash: 0, buildPop: 0 },
+      // Linked Prism Palisade crescent + Brass Sluice Gate!
+      { id: 5, kind: 'wall', x: -78, y: -124, radius: 24, hp: 160, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 6, kind: 'wall', x: 8, y: -128, radius: 24, hp: 145, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 7, kind: 'wall', x: 86, y: -96, radius: 24, hp: 160, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 8, kind: 'gate', x: -96, y: 116, radius: 24, hp: 150, maxHp: 150, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 9, kind: 'wall', x: -10, y: 128, radius: 24, hp: 160, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 10, kind: 'brazier', x: 148, y: -136, radius: 18, hp: 100, maxHp: 100, fuel: 74, flash: 0, buildPop: 0 },
+      { id: 11, kind: 'caltrops', x: 110, y: 124, radius: 22, hp: 68, maxHp: 85, fuel: 0, flash: 0.15, buildPop: 0 },
     ];
     state.creatures = [];
-    const s1 = spawnBiomeThreat(state, 'stalker', 132, -16);
-    s1.hp = 28;
-    s1.hitFlash = 0;
+    const s1 = spawnBiomeThreat(state, 'stalker', 148, -8);
+    s1.hp = 24;
+    s1.scorchedTimer = 1.4;
     s1.telegraphTimer = 0.34;
     s1.telegraphMax = 0.46;
-    s1.telegraphAngle = Math.PI - 0.16;
-    s1.facing = Math.PI - 0.16;
+    s1.telegraphAngle = Math.PI - 0.14;
+    s1.facing = Math.PI - 0.14;
 
-    const s2 = spawnBiomeThreat(state, 'stalker', 98, 126);
+    const s2 = spawnBiomeThreat(state, 'stalker', 124, 134);
     s2.hp = 34;
-    s2.hitFlash = 0;
     s2.trapCooldown = 0.8;
     s2.facing = -2.2;
 
-    const sp = spawnBiomeThreat(state, 'spitter', 298, -118);
+    const sp = spawnBiomeThreat(state, 'spitter', 322, -112);
     sp.facing = 2.6;
 
-    const offscreenThreat = spawnBiomeThreat(state, 'stalker', -740, 210);
-    offscreenThreat.facing = -0.2;
+    const boss = spawnBiomeThreat(state, 'colossus', 286, 98);
+    boss.hp = 128;
+    boss.telegraphTimer = 0.45;
+    boss.telegraphMax = 0.78;
+    boss.facing = Math.PI + 0.25;
+
+    spawnBiomeThreat(state, 'stalker', -740, 210);
 
     state.projectiles.push({
-      x: 218, y: -62, startX: 298, startY: -118, targetX: 158, targetY: 54,
-      progress: 0.62, duration: 0.92, radius: 48, dmg: 13,
+      x: 242, y: -56, startX: 322, startY: -112, targetX: 184, targetY: 46,
+      progress: 0.62, duration: 0.92, radius: 46, dmg: 13,
     });
     state.popups.push(
-      { x: 138, y: -56, text: '-28', color: '#ffdf6b', life: 0.85, maxLife: 0.95, scale: 1.45 },
-      { x: 102, y: 88, text: '-22 CALTROPS', color: '#80f5ff', life: 0.9, maxLife: 1.05, scale: 1.15 }
+      { x: 156, y: -64, text: '-42 CRIT! SCORCHED', color: '#ffdf6b', life: 0.88, maxLife: 0.95, scale: 1.32 },
+      { x: 114, y: 84, text: '-22 CALTROPS', color: '#80f5ff', life: 0.9, maxLife: 1.05, scale: 1.12 }
     );
     for (let i = 0; i < 16; i++) {
       const a = -0.7 + i * 0.14;
       state.particles.push({
-        x: 112 + Math.cos(a) * (10 + (i % 4) * 9),
-        y: -16 + Math.sin(a) * (10 + (i % 3) * 8),
-        vx: 0, vy: 0, life: 0.3, maxLife: 0.4, size: 4,
-        color: i % 2 === 0 ? '#7ef4ff' : '#ffe082', gravity: 0,
+        x: 132 + Math.cos(a) * (10 + (i % 4) * 10),
+        y: -12 + Math.sin(a) * (10 + (i % 3) * 8),
+        vx: 0, vy: 0, life: 0.3, maxLife: 0.4, size: 4.2,
+        color: i % 2 === 0 ? '#7ef4ff' : '#ffd166', gravity: 0,
       });
     }
-    state.camera.x = 46;
+    state.stats.scorched = 1;
+    state.stats.cooked = 1;
+    updateJournalMilestones(state);
+    state.camera.x = 32;
     state.camera.y = -4;
-    state.showCraftStrip = true;
   } else if (sceneId === 2) {
-    // DAY 1 · SUNLIT NOON · CLEAR — vibrant ivory/turquoise gathering + Sun-Scarab charge telegraph
+    // DAY 1 · SUNLIT NOON · CLEAR — Multi-biome exploration, Saltglass harvest + Sun-Scarab charge
     state.day = 1;
     state.timeOfDay = 0.28;
     state.weather = 'clear';
@@ -348,14 +369,14 @@ function configurePlaytestScene(state, input, sceneId) {
       { id: 3, kind: 'condenser', x: -158, y: 42, radius: 25, hp: 110, maxHp: 110, fuel: 0, waterStored: 2, flash: 0, buildPop: 0 },
     ];
     state.creatures = [];
-    const sc = spawnBiomeThreat(state, 'scarab', 298, 92);
+    const sc = spawnBiomeThreat(state, 'scarab', 308, 96);
     sc.telegraphTimer = 0.44;
     sc.telegraphMax = 0.62;
-    sc.telegraphAngle = Math.atan2(-46 - 92, 112 - 298);
+    sc.telegraphAngle = Math.atan2(-46 - 96, 112 - 308);
     sc.facing = sc.telegraphAngle;
     spawnBiomeThreat(state, 'moth', -38, -118);
     state.popups.push(
-      { x: 168, y: -96, text: '+2 SALTGLASS', color: '#7ef4ff', life: 1.1, maxLife: 1.35, scale: 1.3 }
+      { x: 172, y: -102, text: '+2 SALTGLASS', color: '#7ef4ff', life: 1.1, maxLife: 1.35, scale: 1.32 }
     );
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
@@ -364,16 +385,16 @@ function configurePlaytestScene(state, input, sceneId) {
         vx: 0, vy: 0, life: 0.4, maxLife: 0.6, size: 4.5, color: '#7ef4ff', gravity: 0,
       });
     }
+    updateJournalMilestones(state);
     state.camera.x = 68;
     state.camera.y = -24;
-    state.showCraftStrip = true;
   } else if (sceneId === 3) {
-    // DAY 2 · DUSK · DUST SQUALL — building Prism Wall ghost + Sulfur/Broth tradeoff + approaching threat
+    // DAY 2 · DUSK · DUST SQUALL — Sweeping sandstorm, Linked Prism Wall snap preview + Sulfur/Broth tradeoffs
     state.day = 2;
     state.timeOfDay = 0.54;
     state.weather = 'dust_squall';
-    state.weatherIntensity = 0.9;
-    state.player.x = -12;
+    state.weatherIntensity = 0.95;
+    state.player.x = -8;
     state.player.y = 32;
     state.player.hp = 84;
     state.player.hunger = 58;
@@ -382,34 +403,68 @@ function configurePlaytestScene(state, input, sceneId) {
     state.player.hasSpear = true;
     state.player.hasLantern = true;
     state.player.lanternFuel = 92;
-    state.player.aimAngle = 0.56;
+    state.player.aimAngle = 0.08;
     state.inventory = { saltglass: 7, sulfur: 3, timber: 6, figs: 3, broth: 2 };
     state.structures = [
-      { id: 1, kind: 'kiln', x: -102, y: -10, radius: 26, hp: 140, maxHp: 140, fuel: 92, flash: 0, buildPop: 0 },
-      { id: 2, kind: 'canopy', x: -206, y: -74, radius: 32, hp: 120, maxHp: 120, fuel: 0, flash: 0, buildPop: 0 },
-      { id: 3, kind: 'beacon', x: -24, y: -132, radius: 30, hp: 220, maxHp: 220, fuel: 90, flash: 0, buildPop: 0 },
+      { id: 1, kind: 'kiln', x: -112, y: -10, radius: 26, hp: 140, maxHp: 140, fuel: 92, flash: 0, buildPop: 0 },
+      { id: 2, kind: 'canopy', x: -222, y: -74, radius: 32, hp: 120, maxHp: 120, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 3, kind: 'beacon', x: -34, y: -132, radius: 30, hp: 220, maxHp: 220, fuel: 90, flash: 0, buildPop: 0 },
       { id: 4, kind: 'wall', x: 76, y: -62, radius: 24, hp: 160, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
-      { id: 5, kind: 'caltrops', x: 168, y: 18, radius: 22, hp: 85, maxHp: 85, fuel: 0, flash: 0, buildPop: 0 },
-      { id: 6, kind: 'condenser', x: -182, y: 58, radius: 25, hp: 110, maxHp: 110, fuel: 0, waterStored: 3, flash: 0, buildPop: 0 },
+      { id: 5, kind: 'wall', x: 16, y: -118, radius: 24, hp: 160, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 6, kind: 'caltrops', x: 174, y: 12, radius: 22, hp: 85, maxHp: 85, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 7, kind: 'condenser', x: -196, y: 66, radius: 25, hp: 110, maxHp: 110, fuel: 0, waterStored: 3, flash: 0, buildPop: 0 },
     ];
-    state.buildGhostIndex = 1; // Prism Wall blueprint preview
-    input.worldMouseX = 76;
-    input.worldMouseY = 92;
+    state.buildGhostIndex = 1; // Prism Wall snapping to wall #4
+    input.worldMouseX = 82;
+    input.worldMouseY = 42;
     state.creatures = [];
     const st = spawnBiomeThreat(state, 'stalker', 274, -22);
     st.facing = Math.PI;
     spawnBiomeThreat(state, 'spitter', 740, 140);
     spawnBiomeThreat(state, 'moth', -92, -88);
     state.popups.push(
-      { x: -124, y: 42, text: 'STOKED +35% · -1 SULFUR', color: '#ffd166', life: 1.2, maxLife: 1.5, scale: 1.08 },
-      { x: -196, y: -128, text: '+1 SPICED BROTH', color: '#95f9c3', life: 1.1, maxLife: 1.5, scale: 1.02 }
+      { x: -124, y: -66, text: '-1 SULFUR → +35% KILN', color: '#ffd166', life: 1.2, maxLife: 1.5, scale: 1.1 },
+      { x: -214, y: -126, text: '+1 SPICED BROTH', color: '#95f9c3', life: 1.1, maxLife: 1.5, scale: 1.05 }
     );
-    state.camera.x = 32;
+    state.stats.cooked = 1;
+    updateJournalMilestones(state);
+    state.camera.x = 24;
     state.camera.y = -12;
-    state.showCraftStrip = true;
+  } else if (sceneId === 4) {
+    // DAY 3 · NIGHT · BRINE STORM — Brass Build & Bestiary Codex open over live storm camp!
+    state.day = 3;
+    state.timeOfDay = 0.80;
+    state.weather = 'brine_storm';
+    state.weatherIntensity = 1.0;
+    state.showCodexModal = true;
+    state.player.x = -14;
+    state.player.y = 22;
+    state.player.hp = 68;
+    state.player.hunger = 54;
+    state.player.thirst = 66;
+    state.player.warmth = 58;
+    state.player.hasSpear = true;
+    state.player.hasLantern = true;
+    state.player.lanternFuel = 64;
+    state.inventory = { saltglass: 11, sulfur: 6, timber: 9, figs: 4, broth: 2 };
+    state.structures = [
+      { id: 1, kind: 'kiln', x: -110, y: -18, radius: 26, hp: 140, maxHp: 140, fuel: 78, flash: 0, buildPop: 0 },
+      { id: 2, kind: 'beacon', x: -176, y: -102, radius: 30, hp: 220, maxHp: 220, fuel: 95, flash: 0, buildPop: 0 },
+      { id: 3, kind: 'wall', x: -72, y: -124, radius: 24, hp: 160, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
+      { id: 4, kind: 'wall', x: 14, y: -126, radius: 24, hp: 160, maxHp: 160, fuel: 0, flash: 0, buildPop: 0 },
+    ];
+    state.creatures = [];
+    spawnBiomeThreat(state, 'stalker', 240, -60);
+    spawnBiomeThreat(state, 'spitter', -280, 140);
+    spawnBiomeThreat(state, 'colossus', 320, 120);
+    state.stats.scorched = 2;
+    state.stats.cooked = 2;
+    state.stats.slain = 5;
+    updateJournalMilestones(state);
+    state.camera.x = 0;
+    state.camera.y = -10;
   }
 
-  // Seed weather particles across the viewport immediately
   updateDayNightAndWeather(state, 0.016);
   updateDayNightAndWeather(state, 0.016);
 }
