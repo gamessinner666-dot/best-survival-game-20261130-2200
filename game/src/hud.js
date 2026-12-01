@@ -1,6 +1,5 @@
 import { getAmbientLightProfile, getBrineSurgeFactor } from './weather.js';
-import { getRecipeList, canAffordRecipe } from './crafting.js';
-import { getBestiaryEntries } from './journal.js';
+import { getRecipeList, canAffordRecipe, getBestiaryEntries } from './crafting.js';
 
 export function renderDiegeticBrassHud(ctx, state, width, height) {
   ctx.save();
@@ -13,6 +12,7 @@ export function renderDiegeticBrassHud(ctx, state, width, height) {
   renderCompassMinimap(ctx, state, width);
   if (!state.showCodexModal) {
     renderExpeditionJournal(ctx, state, width);
+    renderCompactBuildStrip(ctx, state, width);
   }
   renderSatchelBar(ctx, state, width, height);
   renderCodexQuickTab(ctx, state, width, height);
@@ -24,6 +24,52 @@ export function renderDiegeticBrassHud(ctx, state, width, height) {
     renderGameOverPlaque(ctx, state, width, height);
   }
   ctx.restore();
+}
+
+export function renderCompactBuildStrip(ctx, state, width) {
+  const recipes = getRecipeList().slice(0, 7);
+  const w = 212;
+  const rowH = 29;
+  const h = 28 + recipes.length * rowH + 6;
+  const x = width - w - 18;
+  const y = 264;
+
+  drawBrassPlaque(ctx, x, y, w, h);
+
+  ctx.font = 'bold 10.5px Georgia, serif';
+  ctx.fillStyle = '#ffd166';
+  ctx.textAlign = 'left';
+  ctx.fillText('QUICK BUILD  [1-7] · [C] ALL 14', x + 10, y + 18);
+
+  recipes.forEach((r, idx) => {
+    const ry = y + 25 + idx * rowH;
+    const affordable = canAffordRecipe(state.inventory, r);
+    const selected = state.buildGhostIndex === idx;
+
+    ctx.fillStyle = selected ? 'rgba(126, 244, 255, 0.24)' : affordable ? 'rgba(201, 155, 82, 0.14)' : 'rgba(16, 12, 12, 0.45)';
+    ctx.fillRect(x + 7, ry, w - 14, rowH - 3);
+    ctx.strokeStyle = selected ? '#7ef4ff' : affordable ? '#c99b52' : '#4a3a28';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x + 7, ry, w - 14, rowH - 3);
+
+    ctx.font = 'bold 10.5px Georgia, serif';
+    ctx.fillStyle = affordable ? '#fff4da' : '#8a7e6e';
+    ctx.textAlign = 'left';
+    ctx.fillText(`[${r.key}] ${r.name}`, x + 12, ry + 11);
+
+    const costText = Object.entries(r.cost)
+      .map(([k, v]) => `${v}${k === 'saltglass' ? 'G' : k[0].toUpperCase()}`)
+      .join(' ');
+    ctx.font = 'bold 10px Georgia, serif';
+    ctx.fillStyle = affordable ? '#95f9c3' : '#ff9f68';
+    ctx.textAlign = 'right';
+    ctx.fillText(costText, x + w - 12, ry + 11);
+
+    ctx.font = '9px Georgia, serif';
+    ctx.fillStyle = '#cbbca3';
+    ctx.textAlign = 'left';
+    ctx.fillText(r.note, x + 12, ry + 22);
+  });
 }
 
 export function renderExpeditionJournal(ctx, state, width) {

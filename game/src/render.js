@@ -1,6 +1,5 @@
 import { computeLinkedPalisadeSegments, getRecipeList } from './crafting.js';
-import { renderVolumetricNightLighting, renderWeatherAtmosphere } from './lighting.js';
-import { getBrineSurgeFactor } from './weather.js';
+import { renderVolumetricNightLighting, renderWeatherAtmosphere, getBrineSurgeFactor } from './weather.js';
 
 let saltGrainPattern = null;
 

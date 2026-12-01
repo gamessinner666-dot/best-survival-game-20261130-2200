@@ -2,8 +2,7 @@ import { generateSaltFlatWorld, updateWorldNodes, harvestResourceNode } from './
 import { updateDayNightAndWeather } from './weather.js';
 import { updatePlayerAndVitals, triggerSpearOrGather, triggerDodgeRoll, consumeProvision, findNearestHarvestNode } from './player.js';
 import { updateCreaturesAndCombat, spawnBiomeThreat } from './creatures.js';
-import { craftOrPlaceRecipe, stokeKilnOrCookBroth, updateStructures, getRecipeList } from './crafting.js';
-import { createExpeditionJournal, updateJournalMilestones } from './journal.js';
+import { craftOrPlaceRecipe, stokeKilnOrCookBroth, updateStructures, getRecipeList, createExpeditionJournal, updateJournalMilestones } from './crafting.js';
 import { renderSaltglassWorld } from './render.js';
 import { renderDiegeticBrassHud } from './hud.js';
 import { createSaltglassAudio } from './audio.js';
